@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>لوحة التحكم | عقارب</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css">
+<style>.top{display:flex;justify-content:space-between;align-items:center;padding:16px 0}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:12px 0 22px}.stats b{display:block;font-size:24px}
+section{margin-bottom:30px}.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 10px;border-bottom:1px solid var(--ln);text-align:start;vertical-align:middle}
+.alert{background:var(--bad);color:var(--bg);padding:10px 16px;border-radius:8px;margin-bottom:16px;font-weight:600}.thumb{width:44px;height:44px;object-fit:cover;border-radius:6px;background:var(--bg)}
+form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}.mini{width:70px;padding:5px 8px}#login{max-width:360px;margin:15vh auto}</style></head><body>
+<div class="wrap" id="login" hidden><div class="card"><h2>دخول الأدمن</h2><label for="pw">كلمة المرور</label><input id="pw" type="password" autocomplete="current-password"><p class="err" id="le" role="alert"></p><button class="btn" id="lg">دخول</button></div></div>
+<div class="wrap" id="app" hidden>
+<div class="top"><h1>لوحة التحكم</h1><span><a class="btn g" href="/" target="_blank">المتجر</a> <button class="btn g" id="out">خروج</button></span></div>
+<div id="low"></div><div class="stats" id="stats"></div>
+<section><h2>الأكثر مبيعاً</h2><div class="card" id="top"></div></section>
+<section><h2 id="ft">إضافة ساعة</h2><form class="f card" id="pf"><div><label>الاسم</label><input name="name" required></div><div><label>سعر البيع (دج)</label><input name="price" type="number" min="0" required></div><div><label>سعر التكلفة (دج)</label><input name="cost" type="number" min="0" value="0"></div><div><label>المخزون</label><input name="stock" type="number" min="0" value="0"></div><div style="grid-column:1/-1"><label>الوصف</label><textarea name="description" rows="2"></textarea></div><div><label>الصورة</label><input type="file" id="img" accept="image/png,image/jpeg,image/webp"></div><div style="align-self:end"><button class="btn" id="sv">حفظ</button> <button type="button" class="btn g" id="cn" hidden>إلغاء التعديل</button></div><p class="err" id="pe" style="grid-column:1/-1"></p></form></section>
+<section><h2>المنتجات</h2><div class="card sc"><table id="pt"></table></div></section>
+<section><h2>الطلبات</h2><div class="card sc"><table id="ot"></table></div></section></div>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' دج',ST={new:'جديد',done:'مكتمل',cancelled:'ملغى'};let prods=[],edit=null,img='',timer;
+async function api(u,m='GET',b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});if(r.status===401){show(false);throw new Error('401')}const d=await r.json();if(!r.ok)throw new Error(d.error||'خطأ');return d}
+function show(ok){$('login').hidden=ok;$('app').hidden=!ok;clearInterval(timer);if(ok){refresh();timer=setInterval(refresh,15000)}}
+$('lg').onclick=async()=>{try{await api('/api/login','POST',{password:$('pw').value});$('pw').value='';show(true)}catch(e){$('le').textContent=e.message}};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('lg').click()};$('out').onclick=async()=>{await api('/api/logout','POST');show(false)};
+async function refresh(){try{const[s,p,o]=await Promise.all([api('/api/admin/stats'),api('/api/admin/products'),api('/api/admin/orders')]);prods=p;
+$('low').innerHTML=s.low.length?`<div class="alert" role="alert">تنبيه مخزون: ${s.low.map(l=>esc(l.name)+(l.stock?' (تبقّى '+l.stock+')':' (نفد)')).join('، ')}</div>`:'';
+const c=[['إجمالي المبيعات',money(s.revenue)],['الأرباح',money(s.profit)],['عدد الطلبات',s.orders],['طلبات جديدة',s.status.new||0],['طلبات مكتملة',s.status.done||0],['طلبات ملغاة',s.status.cancelled||0],['الساعات المباعة',s.sold],['الساعات في المخزون',s.inventory.units],['قيمة المخزون',money(s.inventory.value)]];
+$('stats').innerHTML=c.map(x=>`<div class="card"><span class="mu">${x[0]}</span><b>${esc(x[1])}</b></div>`).join('');
+$('top').innerHTML=s.top.length?s.top.map(t=>`<div>${esc(t.name)}: <b>${t.q}</b></div>`).join(''):'<span class="mu">لا مبيعات بعد</span>';
+$('pt').innerHTML='<tr><th></th><th>الاسم</th><th>السعر</th><th>التكلفة</th><th>المخزون</th><th>إعادة تعبئة</th><th></th></tr>'+p.map(x=>`<tr><td>${x.image?`<img class="thumb" src="${esc(x.image)}" alt="">`:'⌚'}</td><td>${esc(x.name)}</td><td>${money(x.price)}</td><td>${money(x.cost)}</td><td><b>${x.stock}</b></td><td><input class="mini" type="number" id="rs${x.id}" placeholder="+كمية"> <button class="btn g" data-a="rs" data-i="${x.id}">إضافة</button></td><td><button class="btn g" data-a="ed" data-i="${x.id}">تعديل</button> <button class="btn r" data-a="del" data-i="${x.id}">حذف</button></td></tr>`).join('');
+$('ot').innerHTML='<tr><th>#</th><th>الساعة</th><th>الكمية</th><th>الإجمالي</th><th>الزبون</th><th>الهاتف</th><th>الولاية والعنوان</th><th>التاريخ</th><th>الحالة</th></tr>'+o.map(x=>`<tr><td>${x.id}</td><td>${esc(x.product_name)}</td><td>${x.qty}</td><td>${money(x.qty*x.unit_price)}</td><td>${esc(x.name)}</td><td dir="ltr">${esc(x.phone)}</td><td>${esc(x.wilaya)}، ${esc(x.address)}</td><td>${esc(x.created)}</td><td><select data-o="${x.id}" ${x.status==='cancelled'?'disabled':''}>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k===x.status?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}catch(e){}}
+$('pt').onclick=async e=>{const a=e.target.dataset.a,i=e.target.dataset.i;if(!a)return;try{
+if(a==='del'&&confirm('حذف هذه الساعة نهائياً؟')){await api('/api/admin/products/'+i,'DELETE')}
+if(a==='rs'){const q=parseInt($('rs'+i).value);if(!q)return;await api('/api/admin/products/'+i+'/restock','POST',{qty:q})}
+if(a==='ed'){const p=prods.find(x=>x.id==i);edit=i;img=p.image;const f=$('pf');['name','price','cost','stock','description'].forEach(k=>f[k].value=p[k]);$('ft').textContent='تعديل: '+p.name;$('cn').hidden=false;f.scrollIntoView();return}
+refresh()}catch(x){alert(x.message)}};
+$('ot').onchange=async e=>{const o=e.target.dataset.o;if(!o)return;try{await api('/api/admin/orders/'+o+'/status','PUT',{status:e.target.value})}catch(x){alert(x.message)}refresh()};
+function reset(){edit=null;img='';$('pf').reset();$('img').value='';$('ft').textContent='إضافة ساعة';$('cn').hidden=true;$('pe').textContent=''}$('cn').onclick=reset;
+$('pf').onsubmit=async e=>{e.preventDefault();$('sv').disabled=true;try{const f=e.target,fl=$('img').files[0];
+if(fl){const data=await new Promise((r,j)=>{const x=new FileReader();x.onload=()=>r(x.result);x.onerror=j;x.readAsDataURL(fl)});img=(await api('/api/admin/upload','POST',{data})).url}
+const b={name:f.name.value,price:f.price.value,cost:f.cost.value,stock:f.stock.value,description:f.description.value,image:img};
+await (edit?api('/api/admin/products/'+edit,'PUT',b):api('/api/admin/products','POST',b));reset();refresh()}catch(x){$('pe').textContent=x.message}$('sv').disabled=false};
+fetch('/api/admin/me').then(r=>r.json()).then(d=>show(d.ok));
+</script></body></html>

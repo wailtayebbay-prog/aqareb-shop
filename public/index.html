@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>عقارب | متجر ساعات</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 0}.brand{font:700 28px "Reem Kufi",sans-serif}
+.hero{padding:40px 0 56px}.hero h1{font-size:clamp(36px,6vw,64px);max-width:14em}.hero p{color:var(--mu);font-size:19px;max-width:30em;margin:16px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px;padding-bottom:56px}
+.pic{background:var(--bg);border-radius:6px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;overflow:hidden}.pic img{width:100%;height:100%;object-fit:cover}
+.card h3{font-size:22px;margin-top:12px}.card p{margin:4px 0 0;color:var(--mu);font-size:15px;min-height:3.2em}.row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.price{font-weight:600;font-size:19px}
+.facts{background:var(--deep);color:#EEF0EC;padding:36px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}.facts div{padding:0 20px}.facts h3{font-size:20px}.facts p{margin:0;opacity:.78;font-size:15px}
+.veil{position:fixed;inset:0;background:rgba(7,13,23,.6);display:flex;align-items:center;justify-content:center;padding:16px}.veil[hidden]{display:none}.panel{background:var(--sf);border-radius:12px;padding:24px;width:min(440px,100%);max-height:100%;overflow:auto}
+footer{padding:28px;text-align:center;color:var(--mu);font-size:15px}
+</style></head><body>
+<div class="wrap"><header><span class="brand">عقارب</span></header>
+<div class="hero"><h1>ساعة تليق بيدك، ودقة تثق بها كل يوم</h1><p>اطلب الآن وادفع عند الاستلام بعد أن تفحص الساعة.</p></div>
+<div class="grid" id="grid" aria-live="polite"><p class="mu">جاري تحميل الساعات...</p></div></div>
+<div class="facts"><div><h3>الدفع عند الاستلام</h3><p>افحص الساعة ثم ادفع للمندوب.</p></div><div><h3>توصيل لكل الولايات</h3><p>يصلك الطلب خلال أيام قليلة.</p></div><div><h3>ضمان على الحركة</h3><p>استبدال عند أي عيب مصنعي.</p></div></div>
+<footer>© عقارب</footer>
+<div class="veil" id="veil" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="pt">
+<div id="s1"><h3 id="pt"></h3><div class="mu" id="pp"></div>
+<label for="q">الكمية</label><input id="q" type="number" min="1" max="20" value="1">
+<label for="n">الاسم الكامل</label><input id="n" autocomplete="name">
+<label for="ph">رقم الهاتف</label><input id="ph" type="tel" dir="ltr" style="text-align:right" autocomplete="tel">
+<label for="w">الولاية</label><input id="w" autocomplete="address-level1">
+<label for="a">العنوان</label><input id="a" autocomplete="street-address">
+<p class="err" id="e" role="alert"></p><div style="display:flex;gap:10px"><button class="btn" id="go">تأكيد الطلب</button><button class="btn g" id="x">إلغاء</button></div></div>
+<div id="s2" hidden><h3>تم استلام طلبك</h3><p id="ok"></p><button class="btn" id="x2">إغلاق</button></div></div></div>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' دج';let P=[],cur=null;
+async function load(){try{P=await (await fetch('/api/products')).json()}catch{$('grid').textContent='تعذر تحميل الساعات. أعد المحاولة.';return}
+$('grid').innerHTML=P.length?P.map(p=>`<article class="card"><div class="pic">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`:'⌚'}</div><h3>${esc(p.name)}</h3><p>${esc(p.description)}</p><div class="row"><span class="price">${money(p.price)}</span>${p.stock>0?`<button class="btn" data-i="${p.id}">اطلب الآن</button>`:'<span class="mu">نفدت الكمية</span>'}</div></article>`).join(''):'<p class="mu">لا توجد ساعات حالياً.</p>'}
+$('grid').onclick=e=>{const i=e.target.dataset.i;if(!i)return;cur=P.find(p=>p.id==i);$('pt').textContent=cur.name;$('pp').textContent=money(cur.price)+' للقطعة، المتوفر: '+cur.stock;$('q').max=Math.min(20,cur.stock);$('e').textContent='';$('s1').hidden=false;$('s2').hidden=true;$('veil').hidden=false;$('n').focus()};
+const close=()=>{$('veil').hidden=true;load()};$('x').onclick=close;$('x2').onclick=close;document.onkeydown=e=>{if(e.key==='Escape')close()};
+$('go').onclick=async()=>{$('go').disabled=true;try{const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({product_id:cur.id,qty:$('q').value,name:$('n').value,phone:$('ph').value,wilaya:$('w').value,address:$('a').value})}),d=await r.json();
+if(!r.ok)throw new Error(d.error);$('ok').textContent='رقم طلبك '+d.id+'. سنتصل بك قريباً لتأكيد التوصيل.';$('s1').hidden=true;$('s2').hidden=false}catch(x){$('e').textContent=x.message||'حدث خطأ'}$('go').disabled=false};
+load();
+</script></body></html>
